@@ -1,0 +1,17 @@
+{
+	"schemaVersion": 1,
+	"id": "skyfly",
+	"version": "${version}",
+	"name": "SkyFly",
+	"description": "While you or others sleep through the night, the sun, moon and stars race across the sky instead of snapping to morning. Client-side only.",
+	"authors": ["ADD3M"],
+	"license": "MIT",
+	"icon": "assets/skyfly/icon.png",
+	"environment": "client",
+	"mixins": ["skyfly.mixins.json"],
+	"depends": {
+		"fabricloader": ">=0.19.0",
+		"minecraft": "~26.3",
+		"java": ">=25"
+	}
+}
