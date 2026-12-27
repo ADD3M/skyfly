@@ -149,10 +149,13 @@ public final class SkyFly {
 
 		boolean sleeping = player.isSleeping();
 		if (isPrivateWorld(minecraft)) {
-			// Private worlds announce nothing, but the only player in bed is always enough.
+			// Private worlds announce nothing, but the only player in bed is always enough,
+			// unless the playersSleepingPercentage game rule turns night skipping off.
 			if (sleeping && !sleepHandled) {
 				sleepHandled = true;
-				onSleepStarted(level);
+				if (minecraft.getSingleplayerServer().overworld().canSleepThroughNights()) {
+					onSleepStarted(level);
+				}
 			} else if (!sleeping && sleepHandled) {
 				sleepHandled = false;
 				onSleepStopped();

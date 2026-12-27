@@ -61,6 +61,6 @@ record Config(boolean enabled, double seconds, boolean duringSleep) {
 	}
 
 	private static boolean isOn(Properties properties, String key) {
-		return !"false".equalsIgnoreCase(properties.getProperty(key, "true").trim());
+		return Boolean.parseBoolean(properties.getProperty(key, "true").trim());
 	}
 }

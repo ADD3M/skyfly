@@ -5,6 +5,10 @@
 	"name": "SkyFly",
 	"description": "While you or others sleep through the night, the sun, moon and stars race across the sky instead of snapping to morning. Client-side only.",
 	"authors": ["ADD3M"],
+	"contact": {
+		"issues": "https://github.com/ADD3M/skyfly/issues",
+		"sources": "https://github.com/ADD3M/skyfly"
+	},
 	"license": "MIT",
 	"icon": "assets/skyfly/icon.png",
 	"environment": "client",
