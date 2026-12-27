@@ -1,5 +1,6 @@
 plugins {
 	id 'net.fabricmc.fabric-loom' version "${loom_version}"
+	id 'com.modrinth.minotaur' version "${minotaur_version}"
 }
 
 base {
@@ -27,6 +28,17 @@ processResources {
 	filesMatching('fabric.mod.json') {
 		expand 'version': version
 	}
+}
+
+// Used by .github/workflows/publish.yml, which also passes in MODRINTH_TOKEN.
+modrinth {
+	projectId = System.getenv('MODRINTH_ID')
+	versionNumber = project.version.toString().split(/\+/)[0]
+	changelog = System.getenv('CHANGELOG')
+	uploadFile = jar
+	gameVersions = [project.minecraft_version]
+	loaders = ['fabric']
+	environment = 'client_only'
 }
 
 tasks.withType(JavaCompile).configureEach {

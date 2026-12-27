@@ -1,0 +1,39 @@
+name: Publish
+
+# Publishing a GitHub release builds the mod, adds the jar to the release and uploads it to Modrinth.
+on:
+  release:
+    types: [published]
+
+permissions:
+  contents: write # to add the jar to the release
+
+jobs:
+  publish:
+    runs-on: ubuntu-latest
+    env:
+      TAG: ${{ github.event.release.tag_name }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-java@v6
+        with:
+          distribution: temurin
+          java-version: 25
+      - name: Check that the release tag is the mod's version
+        run: |
+          grep -q "^version=$TAG+" gradle.properties || {
+            echo "::error::The tag is $TAG, but gradle.properties has $(grep ^version= gradle.properties). Use a tag like 1.1.1."
+            exit 1
+          }
+      - name: Build and test
+        run: sh gradlew build
+      - name: Upload to Modrinth
+        run: sh gradlew modrinth
+        env:
+          MODRINTH_ID: ${{ secrets.MODRINTH_ID }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          CHANGELOG: ${{ github.event.release.body }}
+      - name: Add the jar to the release
+        run: gh release upload "$TAG" build/libs/*.jar --clobber
+        env:
+          GH_TOKEN: ${{ github.token }}
