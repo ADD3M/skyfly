@@ -9,7 +9,7 @@ import java.util.Properties;
 import net.fabricmc.loader.api.FabricLoader;
 
 /** Settings from config/skyfly.properties, read once and created with defaults if missing. */
-record Config(boolean enabled, double seconds, boolean duringSleep) {
+record Config(boolean enabled, double seconds, boolean duringSleep, boolean sleepInDay) {
 	private static final double DEFAULT_SECONDS = 5.0;
 	private static final String DEFAULT_FILE = """
 			# SkyFly settings. Restart the game after changing them.
@@ -19,6 +19,8 @@ record Config(boolean enabled, double seconds, boolean duringSleep) {
 			seconds=5
 			# true: fly while people are in bed. false: fly after everyone gets up.
 			during_sleep=true
+			# true: beds also work by day and take you to nightfall. Single-player only.
+			sleep_in_day=false
 			""";
 	private static Config instance;
 
@@ -57,10 +59,11 @@ record Config(boolean enabled, double seconds, boolean duringSleep) {
 		if (Double.isNaN(seconds)) {
 			seconds = DEFAULT_SECONDS;
 		}
-		return new Config(isOn(properties, "enabled"), Math.clamp(seconds, 1.0, 60.0), isOn(properties, "during_sleep"));
+		return new Config(isOn(properties, "enabled", "true"), Math.clamp(seconds, 1.0, 60.0),
+				isOn(properties, "during_sleep", "true"), isOn(properties, "sleep_in_day", "false"));
 	}
 
-	private static boolean isOn(Properties properties, String key) {
-		return Boolean.parseBoolean(properties.getProperty(key, "true").trim());
+	private static boolean isOn(Properties properties, String key, String fallback) {
+		return Boolean.parseBoolean(properties.getProperty(key, fallback).trim());
 	}
 }

@@ -2,6 +2,7 @@ package skyfly;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.io.IOException;
 import java.nio.file.Files;
@@ -21,7 +22,7 @@ class ConfigTest {
 	@Test
 	void missingFileIsCreatedWithTheDefaults() {
 		Path file = this.dir.resolve("config/skyfly.properties");
-		Config defaults = new Config(true, 5.0, true);
+		Config defaults = new Config(true, 5.0, true, false);
 
 		assertEquals(defaults, Config.load(file));
 		assertEquals(defaults, Config.load(file), "the created file should mean the same");
@@ -30,6 +31,11 @@ class ConfigTest {
 	@Test
 	void offMeansOff() throws IOException {
 		assertFalse(this.load("enabled=off").enabled());
+	}
+
+	@Test
+	void sleepingByDayCanBeTurnedOn() throws IOException {
+		assertTrue(this.load("sleep_in_day=true").sleepInDay());
 	}
 
 	@Test

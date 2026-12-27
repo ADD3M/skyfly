@@ -11,9 +11,15 @@ import net.minecraft.client.server.IntegratedServer;
 import net.minecraft.core.Holder;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.contents.TranslatableContents;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.clock.ClockNetworkState;
+import net.minecraft.world.clock.ClockTimeMarker;
+import net.minecraft.world.clock.ClockTimeMarkers;
 import net.minecraft.world.clock.WorldClock;
 import net.minecraft.world.clock.WorldClocks;
+import net.minecraft.world.level.Level;
 import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
@@ -34,8 +40,10 @@ public final class SkyFly {
 	private static final long DAY = 24_000L;
 	/** Smaller corrections than this are ordinary clock syncs. */
 	private static final long MIN_JUMP = 200L;
-	/** Sleeping lands at time 0. "/time set day" lands at 1000 and should stay instant. */
+	/** Sleeping lands at the wake-up time. "/time set day" lands at 1000 and should stay instant. */
 	private static final long MORNING_END = 1_000L;
+	/** Where the game's "night" time marker is, and where sleeping by day takes you. */
+	private static final long NIGHTFALL = 13_000L;
 	/** How long the server waits between "enough players in bed" and morning. */
 	private static final int SLEEP_TICKS = 100;
 	/** How much longer to wait for a slow server before giving up on the skip. */
@@ -51,6 +59,8 @@ public final class SkyFly {
 	private static boolean writing;
 	/** Stops one stay in bed from starting more than one flight. */
 	private static boolean sleepHandled;
+	/** True while the player sleeps by day. The integrated server's thread reads it to pick the wake-up time. */
+	private static volatile boolean napping;
 
 	/** 0 shows the game's dark sleeping overlay as usual, VEIL_TICKS hides it completely. */
 	private static int veilHidden;
@@ -97,9 +107,9 @@ public final class SkyFly {
 		long to = state.totalTicks();
 
 		if (flight != null) {
-			// The real clock moved mid-flight. Follow small corrections and the morning we are
+			// The real clock moved mid-flight. Follow small corrections and the skip we are
 			// waiting for, obey anything else.
-			if (Math.abs(to - previous.now(gameTime)) < MIN_JUMP || flight.isAwaitedMorning(to)) {
+			if (Math.abs(to - previous.now(gameTime)) < MIN_JUMP || flight.isAwaitedWakeUp(to)) {
 				return withClock(updates, clock, flight.shown());
 			}
 			flight = null;
@@ -143,23 +153,29 @@ public final class SkyFly {
 		if (level == null || player == null) {
 			flight = null;
 			sleepHandled = false;
+			napping = false;
 			veilHidden = 0;
 			return;
 		}
 
 		boolean sleeping = player.isSleeping();
-		if (isPrivateWorld(minecraft)) {
+		if (isPrivate(minecraft.getSingleplayerServer())) {
 			// Private worlds announce nothing, but the only player in bed is always enough,
-			// unless the playersSleepingPercentage game rule turns night skipping off.
+			// unless the players_sleeping_percentage game rule turns night skipping off.
 			if (sleeping && !sleepHandled) {
 				sleepHandled = true;
-				if (minecraft.getSingleplayerServer().overworld().canSleepThroughNights()) {
+				ServerLevel overworld = minecraft.getSingleplayerServer().overworld();
+				napping = canNap(overworld);
+				if (overworld.canSleepThroughNights()) {
 					onSleepStarted(level);
 				}
 			} else if (!sleeping && sleepHandled) {
 				sleepHandled = false;
 				onSleepStopped();
+				napping = false;
 			}
+		} else {
+			napping = false;
 		}
 
 		tickFlight(level);
@@ -171,9 +187,23 @@ public final class SkyFly {
 		return timer * (VEIL_TICKS - veilHidden) / VEIL_TICKS;
 	}
 
-	private static boolean isPrivateWorld(Minecraft minecraft) {
-		IntegratedServer integrated = minecraft.getSingleplayerServer();
-		return integrated != null && !integrated.isPublished();
+	/** Whether beds should work although it is day. Never on servers or in worlds open to others. */
+	public static boolean canNap(Level level) {
+		return level instanceof ServerLevel serverLevel && isPrivate(serverLevel.getServer())
+				&& level.isBrightOutside() && Config.get().enabled() && Config.get().sleepInDay();
+	}
+
+	/** Called when the server skips time for sleepers; returns the time of day they should wake up at. */
+	public static ResourceKey<ClockTimeMarker> wakeUpMarker(ResourceKey<ClockTimeMarker> vanilla) {
+		return napping ? ClockTimeMarkers.NIGHT : vanilla;
+	}
+
+	private static long wakeUpTimeOfDay() {
+		return napping ? NIGHTFALL : 0L;
+	}
+
+	private static boolean isPrivate(MinecraftServer server) {
+		return server instanceof IntegratedServer integrated && !integrated.isPublished();
 	}
 
 	private static void onSleepStarted(ClientLevel level) {
@@ -190,15 +220,16 @@ public final class SkyFly {
 
 		long gameTime = level.getGameTime();
 		double from = flight != null ? flight.shownTime : level.getOverworldClockTime();
-		long morning = (Math.floorDiv((long) server.now(gameTime), DAY) + 1) * DAY;
-		LOGGER.info("Sleeping through the night, flying from {} to {}.", (long) from, morning);
+		long timeOfDay = wakeUpTimeOfDay();
+		long wakeUp = (Math.floorDiv((long) server.now(gameTime) - timeOfDay, DAY) + 1) * DAY + timeOfDay;
+		LOGGER.info("Sleeping through the {}, flying from {} to {}.", napping ? "day" : "night", (long) from, wakeUp);
 		flight = new Flight(from, Math.max(config.durationTicks(), SLEEP_TICKS), gameTime);
 		flight.waiting = true;
-		flight.morning = morning;
+		flight.wakeUp = wakeUp;
 	}
 
 	private static void onSleepStopped() {
-		if (flight != null && flight.waiting && server.state.totalTicks() < flight.morning) {
+		if (flight != null && flight.waiting && server.state.totalTicks() < flight.wakeUp) {
 			LOGGER.info("The night was not skipped, flying back.");
 			flight.turnBack();
 		}
@@ -244,7 +275,7 @@ public final class SkyFly {
 
 	static boolean isNightSkip(long from, long to) {
 		long jump = to - from;
-		return jump >= MIN_JUMP && jump <= DAY + MIN_JUMP && Math.floorMod(to, DAY) < MORNING_END;
+		return jump >= MIN_JUMP && jump <= DAY + MIN_JUMP && Math.floorMod(to - wakeUpTimeOfDay(), DAY) < MORNING_END;
 	}
 
 	private static Map<Holder<WorldClock>, ClockNetworkState> withClock(
@@ -281,9 +312,9 @@ public final class SkyFly {
 		private long lastGameTime;
 		private double shownTime;
 
-		/** Set when we left before the skip happened: the morning we expect the server to jump to. */
+		/** Set when we left before the skip happened: the time we expect the server to jump to. */
 		private boolean waiting;
-		private long morning;
+		private long wakeUp;
 		private boolean returning;
 
 		// When the destination changes, the gap this would open is faded out instead of snapping.
@@ -298,13 +329,13 @@ public final class SkyFly {
 			this.shownTime = start;
 		}
 
-		boolean isAwaitedMorning(long time) {
-			return this.waiting && time >= this.morning && time < this.morning + DAY / 2;
+		boolean isAwaitedWakeUp(long time) {
+			return this.waiting && time >= this.wakeUp && time < this.wakeUp + DAY / 2;
 		}
 
-		/** Whether this flight started from bed and is still heading for morning. */
+		/** Whether this flight started from bed and has not turned back. */
 		boolean fromBed() {
-			return this.morning != 0 && !this.returning;
+			return this.wakeUp != 0 && !this.returning;
 		}
 
 		void turnBack() {
@@ -326,10 +357,10 @@ public final class SkyFly {
 			double progress = ease((double) this.elapsed / this.duration);
 
 			if (this.waiting) {
-				if (real >= this.morning) {
-					// It is morning on the server too. From here on, aim for its clock.
+				if (real >= this.wakeUp) {
+					// The server has skipped ahead too. From here on, aim for its clock.
 					this.waiting = false;
-					this.gap = (this.morning - real) * progress;
+					this.gap = (this.wakeUp - real) * progress;
 					this.gapElapsed = 0;
 					this.gapDuration = Math.abs(this.gap) > 5.0 ? SETTLE_TICKS : 0;
 				} else if (this.elapsed >= this.duration + PATIENCE_TICKS) {
@@ -342,7 +373,7 @@ public final class SkyFly {
 			if (this.returning) {
 				base = real;
 			} else {
-				double target = this.waiting ? this.morning : real;
+				double target = this.waiting ? this.wakeUp : real;
 				base = this.start + (target - this.start) * progress;
 			}
 			if (this.gapElapsed < this.gapDuration) {

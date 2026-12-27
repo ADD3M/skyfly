@@ -3,10 +3,12 @@
 	"package": "skyfly.mixin",
 	"compatibilityLevel": "JAVA_21",
 	"client": [
+		"BedRuleMixin",
 		"ChatListenerMixin",
 		"ClientClockManagerMixin",
 		"MinecraftMixin",
-		"PlayerMixin"
+		"PlayerMixin",
+		"ServerLevelMixin"
 	],
 	"injectors": {
 		"defaultRequire": 1

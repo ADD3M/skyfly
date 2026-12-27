@@ -4,7 +4,8 @@ Client-side Fabric mod for Minecraft 26.3. While you or others sleep through the
 moon and stars fly across the sky and reach morning as everyone gets up.
 
 - The server does not need the mod. Fabric API is not needed either.
-- Only the sky you see changes. On the server it stays night until everyone gets up.
+- Only the sky you see changes, unless you turn on `sleep_in_day`. On the server it stays night until
+  everyone gets up.
 - The dark overlay is hidden while the sky flies, so you can watch from bed.
 - If someone gets up and the night is not skipped, the sky flies back.
 - On other servers it starts with the "Sleeping through this night" message. If a server hides or
@@ -20,6 +21,10 @@ moon and stars fly across the sky and reach morning as everyone gets up.
 | `enabled` | `true` | `true` turns the effect on, anything else turns it off |
 | `seconds` | `5` | How long the night takes to pass, from 1 to 60. Never under 5 while sleeping |
 | `during_sleep` | `true` | `false` waits until everyone has got up |
+| `sleep_in_day` | `false` | `true` lets you use beds by day, which takes you to nightfall. Single-player only |
+
+`sleep_in_day` really moves the time in your world. It is ignored on servers and in worlds open to
+others. If your file was made by an older version, add the line `sleep_in_day=true` yourself.
 
 ## If it does not work
 
