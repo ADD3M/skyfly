@@ -31,7 +31,7 @@ jobs:
         run: sh gradlew modrinth
         env:
           MODRINTH_ID: ${{ secrets.MODRINTH_ID }}
-          MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
+          MODRINTH_TOKEN: ${{ secrets.MODRINTH_PAT }}
           CHANGELOG: ${{ github.event.release.body }}
       - name: Add the jar to the release
         run: gh release upload "$TAG" build/libs/*.jar --clobber
