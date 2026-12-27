@@ -7,9 +7,18 @@ base {
 	archivesName = 'skyfly'
 }
 
+repositories {
+	maven {
+		name = 'Terraformers'
+		url = 'https://maven.terraformersmc.com/'
+		content { includeGroup 'com.terraformersmc' }
+	}
+}
+
 dependencies {
 	minecraft "com.mojang:minecraft:${project.minecraft_version}"
 	implementation "net.fabricmc:fabric-loader:${project.loader_version}"
+	compileOnly("com.terraformersmc:modmenu:${project.modmenu_version}") { transitive = false }
 
 	testImplementation "net.fabricmc:fabric-loader-junit:${project.loader_version}"
 	testImplementation "org.mockito:mockito-core:${project.mockito_version}"
@@ -42,5 +51,5 @@ modrinth {
 }
 
 tasks.withType(JavaCompile).configureEach {
-	it.options.release = 21
+	it.options.release = 25
 }

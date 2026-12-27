@@ -29,6 +29,15 @@ class ConfigTest {
 	}
 
 	@Test
+	void savedSettingsLoadBackTheSame() throws IOException {
+		Path file = Files.writeString(this.dir.resolve("skyfly.properties"), "enabled=true");
+		Config changed = new Config(false, 12.5, false, true);
+
+		changed.save(file);
+		assertEquals(changed, Config.load(file));
+	}
+
+	@Test
 	void offMeansOff() throws IOException {
 		assertFalse(this.load("enabled=off").enabled());
 	}

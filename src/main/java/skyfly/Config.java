@@ -11,24 +11,35 @@ import net.fabricmc.loader.api.FabricLoader;
 /** Settings from config/skyfly.properties, read once and created with defaults if missing. */
 record Config(boolean enabled, double seconds, boolean duringSleep, boolean sleepInDay) {
 	private static final double DEFAULT_SECONDS = 5.0;
-	private static final String DEFAULT_FILE = """
-			# SkyFly settings. Restart the game after changing them.
-			enabled=true
+	private static final Config DEFAULTS = new Config(true, DEFAULT_SECONDS, true, false);
+	private static final String FILE = """
+			# SkyFly settings. Restart the game after changing them here.
+			enabled=%s
 			# How long the night takes to fly past, in seconds (1 to 60).
 			# While people sleep it is never shorter than the 5 seconds sleeping takes.
-			seconds=5
+			seconds=%s
 			# true: fly while people are in bed. false: fly after everyone gets up.
-			during_sleep=true
+			during_sleep=%s
 			# true: beds also work by day and take you to nightfall. Single-player only.
-			sleep_in_day=false
+			sleep_in_day=%s
 			""";
-	private static Config instance;
+	private static volatile Config instance;
 
 	static Config get() {
 		if (instance == null) {
-			instance = load(FabricLoader.getInstance().getConfigDir().resolve("skyfly.properties"));
+			instance = load(file());
 		}
 		return instance;
+	}
+
+	/** Switches to these settings at once and saves them. */
+	static void set(Config config) {
+		instance = config;
+		config.save(file());
+	}
+
+	private static Path file() {
+		return FabricLoader.getInstance().getConfigDir().resolve("skyfly.properties");
 	}
 
 	int durationTicks() {
@@ -43,8 +54,7 @@ record Config(boolean enabled, double seconds, boolean duringSleep, boolean slee
 					properties.load(reader);
 				}
 			} else {
-				Files.createDirectories(file.getParent());
-				Files.writeString(file, DEFAULT_FILE);
+				DEFAULTS.save(file);
 			}
 		} catch (IOException | IllegalArgumentException e) {
 			SkyFly.LOGGER.warn("Could not read {}, using defaults", file, e);
@@ -61,6 +71,15 @@ record Config(boolean enabled, double seconds, boolean duringSleep, boolean slee
 		}
 		return new Config(isOn(properties, "enabled", "true"), Math.clamp(seconds, 1.0, 60.0),
 				isOn(properties, "during_sleep", "true"), isOn(properties, "sleep_in_day", "false"));
+	}
+
+	void save(Path file) {
+		try {
+			Files.createDirectories(file.getParent());
+			Files.writeString(file, FILE.formatted(this.enabled, this.seconds, this.duringSleep, this.sleepInDay));
+		} catch (IOException e) {
+			SkyFly.LOGGER.warn("Could not save {}", file, e);
+		}
 	}
 
 	private static boolean isOn(Properties properties, String key, String fallback) {

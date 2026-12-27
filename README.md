@@ -14,7 +14,11 @@ moon and stars fly across the sky and reach morning as everyone gets up.
 
 ## Settings
 
-`config/skyfly.properties` is created the first time you join a world. Restart after editing it.
+With [Mod Menu](https://modrinth.com/mod/modmenu) installed, open Mods, pick SkyFly and press the settings
+button. Changes apply as soon as you leave the screen. Mod Menu is optional.
+
+You can also edit `config/skyfly.properties`, which is created the first time you join a world. Restart
+after editing it.
 
 | Setting | Default | Meaning |
 | --- | --- | --- |

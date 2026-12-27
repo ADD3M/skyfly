@@ -1,0 +1,12 @@
+{
+	"skyfly.options.title": "SkyFly Settings",
+	"skyfly.options.enabled": "Sky Effect",
+	"skyfly.options.enabled.tooltip": "Turns all of SkyFly on or off.",
+	"skyfly.options.seconds": "Flight Time",
+	"skyfly.options.seconds.value": "%s: %ss",
+	"skyfly.options.seconds.tooltip": "How long the sky takes to fly. While people sleep it is never under 5 seconds.",
+	"skyfly.options.during_sleep": "Fly While Sleeping",
+	"skyfly.options.during_sleep.tooltip": "On: the sky flies while people are in bed.\nOff: it flies after everyone gets up.",
+	"skyfly.options.sleep_in_day": "Sleep by Day",
+	"skyfly.options.sleep_in_day.tooltip": "Beds also work by day and take you to nightfall. This moves the real time in your world.\nSingle-player only: ignored on servers."
+}
